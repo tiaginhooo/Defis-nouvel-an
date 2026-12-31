@@ -516,7 +516,43 @@ async function refreshProgress(){
       card.appendChild(bar);
       area.appendChild(card);
     });
+const pendingResult = await db.rpc("admin_list_tasks");
 
+if (!pendingResult.error && Array.isArray(pendingResult.data)) {
+  const heading = document.createElement("h2");
+  heading.textContent = "⏳ Défis à valider";
+  area.appendChild(heading);
+
+  pendingResult.data.filter(t => t.status === "pending").forEach(t => {
+    const box = document.createElement("div");
+    box.className = "card";
+
+    const label = document.createElement("p");
+    label.textContent = t.player_name + " : " + t.challenge;
+    box.appendChild(label);
+
+    const btn = document.createElement("button");
+    btn.textContent = "✅ Valider";
+    btn.onclick = async () => {
+      btn.disabled = true;
+
+      const {error} = await db.rpc("admin_validate_task", {
+        p_task_id: t.id
+      });
+
+      if (error) {
+        alert(error.message);
+        btn.disabled = false;
+        return;
+      }
+
+      await refreshProgress();
+    };
+
+    box.appendChild(btn);
+    area.appendChild(box);
+  });
+}
     document.getElementById("totalProgress").textContent=
       "🏆 "+completed+"/"+total+" défis réussis";
 
