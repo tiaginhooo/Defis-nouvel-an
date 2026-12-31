@@ -78,7 +78,7 @@ function showChallenges(rows){
     const status=document.createElement("small");
     status.textContent=c.challenge_status==="completed"?"✅ Terminé":"⏳ À faire";
     card.appendChild(status);
-    if(c.status!=="completed"){
+    if(c.challenge_status!=="completed"){
       const btn=document.createElement("button");
       btn.textContent="J’ai réussi ce défi !";
       btn.onclick=()=>completeChallenge(c.id);
