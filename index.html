@@ -557,7 +557,66 @@ if (!pendingResult.error && Array.isArray(pendingResult.data)) {
       "🏆 "+completed+"/"+total+" défis réussis";
 
     previousProgress=current;
+const rankingResult = await db.rpc("admin_get_ranking");
 
+if (version !== adminVersion) return;
+
+const rankingCard = document.createElement("div");
+rankingCard.className = "card";
+
+const rankingTitle = document.createElement("h2");
+rankingTitle.textContent = "🏆 Classement";
+rankingCard.appendChild(rankingTitle);
+
+if (rankingResult.error) {
+  rankingCard.append("Classement indisponible.");
+} else {
+  const ranking = rankingResult.data || [];
+
+  if (!ranking.length) {
+    rankingCard.append("Aucun joueur arrivé.");
+  }
+
+  ranking.forEach(r => {
+    const line = document.createElement("p");
+    const medal = ["🥇", "🥈", "🥉"][r.place - 1]
+      || r.place + "e";
+
+    line.textContent = medal + " " + r.name
+      + " — " + new Date(r.finished_at)
+      .toLocaleTimeString("fr-FR");
+
+    rankingCard.appendChild(line);
+  });
+
+  const remaining = document.createElement("p");
+  remaining.textContent = "⏳ Joueurs encore en course : "
+    + Math.max(0, data.length - ranking.length);
+  rankingCard.appendChild(remaining);
+}
+
+const resetBtn = document.createElement("button");
+resetBtn.textContent = "🔄 Nouvelle partie";
+
+resetBtn.onclick = async () => {
+  if (!confirm("Réinitialiser tous les défis et le classement ?")) return;
+
+  resetBtn.disabled = true;
+
+  const {error} = await db.rpc("admin_reset_game");
+
+  if (error) {
+    alert(error.message);
+    resetBtn.disabled = false;
+    return;
+  }
+
+  previousProgress = {};
+  await refreshProgress();
+};
+
+rankingCard.appendChild(resetBtn);
+area.appendChild(rankingCard);
     if(messages.length){
       notify("🎉 "+messages.join(" • "));
     }
