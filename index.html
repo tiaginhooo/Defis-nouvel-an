@@ -235,6 +235,47 @@ function showChallenges(rows){
     }
 
     area.appendChild(card);
+    if(c.challenge_status==="active"){
+  const elements=Array.from(card.children);
+  const displays=elements.map(el=>el.style.display);
+  elements.forEach(el=>el.style.display="none");
+
+  const secret=document.createElement("button");
+  secret.innerHTML=`
+    <div style="font-size:38px">🔒</div>
+    <div>MISSION CONFIDENTIELLE</div>
+    <div style="font-size:11px;margin-top:12px">
+      TOUCHER POUR DÉCLASSIFIER
+    </div>
+  `;
+
+  secret.style.cssText=`
+    width:100%;
+    padding:30px 10px;
+    background:linear-gradient(145deg,#191919,#302719);
+    color:#ffd700;
+    border:1px solid #ffd700;
+    border-radius:14px;
+    letter-spacing:2px;
+    cursor:pointer;
+  `;
+
+  card.appendChild(secret);
+
+  secret.onclick=()=>{
+    secret.remove();
+    elements.forEach((el,i)=>{
+      el.style.display=displays[i];
+    });
+
+    card.animate([
+      {transform:"rotateY(90deg)",opacity:0},
+      {transform:"rotateY(0deg)",opacity:1,
+       boxShadow:"0 0 30px #ffd700"},
+      {boxShadow:"0 0 0px transparent"}
+    ],{duration:800,easing:"ease-out"});
+  };
+}
   });
 }
 
