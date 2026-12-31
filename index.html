@@ -81,7 +81,7 @@ function showChallenges(rows){
     if(c.challenge_status!=="completed"){
       const btn=document.createElement("button");
       btn.textContent="J’ai réussi ce défi !";
-      btn.onclick=()=>completeChallenge(c.id);
+     btn.onclick=()=>completeChallenge(c.challenge_id); ;
       card.appendChild(btn);
     }
     area.appendChild(card);
