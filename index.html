@@ -73,7 +73,7 @@ function showChallenges(rows){
     const card=document.createElement("div");
     card.className="card";
     const p=document.createElement("p");
-    p.textContent=c.challenge;
+   p.textContent=c.challenge_text; ;
     card.appendChild(p);
     const status=document.createElement("small");
     status.textContent=c.status==="completed"?"✅ Terminé":"⏳ À faire";
