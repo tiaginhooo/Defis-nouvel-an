@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Défis du Nouvel An 😈</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body{font-family:Arial;background:#151515;color:white;text-align:center;padding:20px}
+main{max-width:500px;margin:auto}
+h1{color:#ffd166}
+input,button,select{box-sizing:border-box;width:100%;padding:14px;margin:8px 0;border-radius:10px;border:0;font-size:16px}
+button{background:#ffd166;color:#171717;font-weight:bold}
+.card{background:#292929;padding:16px;margin:12px 0;border-radius:12px}
+small{color:#bbb}
+</style>
+</head>
+<body>
+<main>
+<h1>😈 Défis du Nouvel An 😈</h1>
+<p>Entre ton code secret pour découvrir tes défis.</p>
+
+<div id="login">
+<input id="code" placeholder="Ton code secret">
+<button onclick="connectPlayer()">Voir mes défis</button>
+</div>
+
+<div id="app" hidden>
+<h2 id="playerName"></h2>
+<div id="challenges"></div>
+<button onclick="logout()">Déconnexion</button>
+</div>
+
+<hr>
+<h2>Administration</h2>
+<input id="email" type="email" placeholder="E-mail administrateur">
+<input id="password" type="password" placeholder="Mot de passe">
+<button onclick="adminLogin()">Connexion administrateur</button>
+<div id="admin" hidden>
+<h3>Ajouter un défi</h3>
+<select id="playerSelect"></select>
+<input id="newChallenge" placeholder="Écris le nouveau défi">
+<button onclick="addChallenge()">Ajouter le défi</button>
+<p id="adminMessage"></p>
+<button onclick="adminLogout()">Déconnexion admin</button>
+</div>
+</main>
+
+<script>
+const SUPABASE_URL = "https://lcwtjedbuuqowtbtdsfc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_Fkn_bOZ2Z9S4xvdDjBU55A_UlvFW1HZ";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let playerCode = "";
+
+async function connectPlayer(){
+  const code = document.getElementById("code").value.trim();
+  if(!code){alert("Entre ton code secret.");return;}
+  const {data,error}=await db.rpc("get_player_challenges",{p_code:code});
+  if(error){alert("Connexion impossible : "+error.message);return;}
+  if(!data || data.length===0){alert("Code incorrect ou aucun défi trouvé.");return;}
+  playerCode=code;
+  document.getElementById("login").hidden=true;
+  document.getElementById("app").hidden=false;
+  document.getElementById("playerName").textContent="Tes défis";
+  showChallenges(data);
+}
+
+function showChallenges(rows){
+  const area=document.getElementById("challenges");
+  area.innerHTML="";
+  rows.forEach(c=>{
+    const card=document.createElement("div");
+    card.className="card";
+    const p=document.createElement("p");
+    p.textContent=c.challenge;
+    card.appendChild(p);
+    const status=document.createElement("small");
+    status.textContent=c.status==="completed"?"✅ Terminé":"⏳ À faire";
+    card.appendChild(status);
+    if(c.status!=="completed"){
+      const btn=document.createElement("button");
+      btn.textContent="J’ai réussi ce défi !";
+      btn.onclick=()=>completeChallenge(c.id);
+      card.appendChild(btn);
+    }
+    area.appendChild(card);
+  });
+}
+
+async function completeChallenge(id){
+  const {error}=await db.rpc("complete_player_challenge",{p_code:playerCode,p_challenge_id:id});
+  if(error){alert("Erreur : "+error.message);return;}
+  alert("Défi validé !");
+  connectPlayer();
+}
+
+function logout(){
+  playerCode="";
+  document.getElementById("app").hidden=true;
+  document.getElementById("login").hidden=false;
+  document.getElementById("code").value="";
+}
+
+async function adminLogin(){
+  const email=document.getElementById("email").value;
+  const password=document.getElementById("password").value;
+  const {error}=await db.auth.signInWithPassword({email,password});
+  if(error){alert("Connexion refusée : "+error.message);return;}
+  const {data,error:adminError}=await db.rpc("admin_get_players");
+  if(adminError){alert("Accès admin impossible : "+adminError.message);return;}
+  document.getElementById("admin").hidden=false;
+  const select=document.getElementById("playerSelect");
+  select.innerHTML="";
+  data.forEach(p=>{
+    const option=document.createElement("option");
+    option.value=p.id;
+    option.textContent=p.name;
+    select.appendChild(option);
+  });
+}
+
+async function addChallenge(){
+  const playerId=document.getElementById("playerSelect").value;
+  const challenge=document.getElementById("newChallenge").value.trim();
+  if(!challenge){alert("Écris un défi.");return;}
+  const {error}=await db.rpc("admin_add_challenge",{p_player_id:playerId,p_challenge:challenge});
+  if(error){alert("Erreur : "+error.message);return;}
+  document.getElementById("newChallenge").value="";
+  document.getElementById("adminMessage").textContent="Défi ajouté !";
+}
+
+async function adminLogout(){
+  await db.auth.signOut();
+  document.getElementById("admin").hidden=true;
+}
+</script>
+</body>
+</html>
