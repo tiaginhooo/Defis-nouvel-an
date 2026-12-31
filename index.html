@@ -38,11 +38,39 @@ small{color:#bbb}
 [hidden]{display:none!important}
 </style>
 </head>
-<body><button onclick="window.OneSignalDeferred.push(async function(OneSignal) {
-  await OneSignal.Notifications.requestPermission();
-});">
+<body>
+<button onclick="testNotifications()">
   🔔 Activer les notifications
 </button>
+
+<script>
+function testNotifications() {
+  if (!('Notification' in window)) {
+    alert("Notifications non disponibles");
+    return;
+  }
+
+  alert("Autorisation : " + Notification.permission);
+
+  let connected = false;
+
+  window.OneSignalDeferred.push(async function(OneSignal) {
+    connected = true;
+    try {
+      await OneSignal.Notifications.requestPermission();
+      alert("Résultat : " + Notification.permission);
+    } catch (e) {
+      alert("Erreur : " + e.message);
+    }
+  });
+
+  setTimeout(function() {
+    if (!connected) {
+      alert("OneSignal ne répond pas");
+    }
+  }, 5000);
+}
+</script>
 
 <div id="notification" hidden></div>
 
