@@ -208,7 +208,22 @@ function showChallenges(rows){
   rows.forEach((c,i)=>{
     const card=document.createElement("div");
     card.className="card";
+const locked = rows.slice(0,i).some(
+  m => m.challenge_status !== "validated"
+);
 
+if(locked){
+  card.innerHTML=`
+    <div style="text-align:center;padding:25px;">
+      <div style="font-size:45px;">🔒</div>
+      <h3>MISSION VERROUILLÉE</h3>
+      <p>Termine la mission précédente et attends sa validation.</p>
+    </div>
+  `;
+  card.style.opacity="0.6";
+  area.appendChild(card);
+  return;
+}
     const done=c.challenge_status==="validated";
 
     if(done) card.classList.add("done");
