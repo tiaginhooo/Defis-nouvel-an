@@ -89,7 +89,10 @@ function showChallenges(rows){
 }
 
 async function completeChallenge(id){
-  const {error}=await db.rpc("complete_player_challenge",{p_code:playerCode,p_challenge_id:id});
+  const {error}=await db.rpc("complete_player_challenge", {
+  p_code: playerCode,
+  p_challenge_id: id
+});
   if(error){alert("Erreur : "+error.message);return;}
   alert("Défi validé !");
   connectPlayer();
