@@ -42,7 +42,11 @@ small{color:#bbb}
 [hidden]{display:none!important}
 </style>
 </head>
-<body>
+<body><button onclick="window.OneSignalDeferred.push(async function(OneSignal) {
+  await OneSignal.Notifications.requestPermission();
+});">
+  🔔 Activer les notifications
+</button>
 
 <div id="notification" hidden></div>
 
