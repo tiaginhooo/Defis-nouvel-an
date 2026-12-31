@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -5,38 +6,64 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Défis du Nouvel An 😈</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
 <style>
 body{font-family:Arial;background:#151515;color:white;text-align:center;padding:20px}
 main{max-width:500px;margin:auto}
 h1{color:#ffd166}
 input,button,select{box-sizing:border-box;width:100%;padding:14px;margin:8px 0;border-radius:10px;border:0;font-size:16px}
 button{background:#ffd166;color:#171717;font-weight:bold}
+button:disabled{opacity:.5}
 .card{background:#292929;padding:16px;margin:12px 0;border-radius:12px}
 small{color:#bbb}
+.done{border:2px solid #35c779}
+.bar{background:#454545;height:10px;border-radius:10px;overflow:hidden;margin-top:12px}
+.fill{background:#ffd166;height:100%;transition:width .5s}
+#notification{position:fixed;top:15px;left:15px;right:15px;background:#ffd166;color:#151515;padding:18px;border-radius:15px;font-weight:bold;z-index:9999;box-shadow:0 5px 25px #0008}
+#celebration{color:#35c779;font-size:24px;font-weight:bold}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
+
+<div id="notification" hidden></div>
+
 <main>
 <h1>😈 Défis du Nouvel An 😈</h1>
-<p>Entre ton code secret pour découvrir tes défis.</p>
 
 <div id="login">
-<input id="code" placeholder="Ton code secret">
+<p>Entre ton code secret pour découvrir tes défis.</p>
+<input id="code" placeholder="Ton code secret" type="password">
 <button onclick="connectPlayer()">Voir mes défis</button>
 </div>
 
 <div id="app" hidden>
 <h2 id="playerName"></h2>
+<p id="welcome"></p>
+<p id="celebration" hidden>🎉 Bravo ! Défi réussi !</p>
 <div id="challenges"></div>
 <button onclick="logout()">Déconnexion</button>
 </div>
 
 <hr>
-<h2>Administration</h2>
+
+<h2>👑 Administration</h2>
+
+<div id="adminLoginForm">
 <input id="email" type="email" placeholder="E-mail administrateur">
 <input id="password" type="password" placeholder="Mot de passe">
 <button onclick="adminLogin()">Connexion administrateur</button>
+</div>
+
 <div id="admin" hidden>
+<h2>📊 Progression des joueurs</h2>
+<h3 id="totalProgress"></h3>
+<div id="progress"></div>
+<p id="progressError"></p>
+<button onclick="refreshProgress()">Actualiser</button>
+
+<hr>
+
 <h3>Ajouter un défi</h3>
 <select id="playerSelect"></select>
 <input id="newChallenge" placeholder="Écris le nouveau défi">
@@ -44,6 +71,7 @@ small{color:#bbb}
 <p id="adminMessage"></p>
 <button onclick="adminLogout()">Déconnexion admin</button>
 </div>
+
 </main>
 
 <script>
@@ -51,51 +79,154 @@ const SUPABASE_URL = "https://lcwtjedbuuqowtbtdsfc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_Fkn_bOZ2Z9S4xvdDjBU55A_UlvFW1HZ";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
 let playerCode = "";
+let adminTimer = null;
+let previousProgress = null;
+let notificationTimer = null;
+let celebrationTimer = null;
+let refreshing = false;
+let adminVersion = 0;
+
+function notify(message){
+  const box=document.getElementById("notification");
+  box.textContent=message;
+  box.hidden=false;
+  clearTimeout(notificationTimer);
+  notificationTimer=setTimeout(()=>{
+    box.hidden=true;
+  },6000);
+}
+
+function celebrate(){
+  if(typeof confetti==="function"){
+    confetti({
+      particleCount:180,
+      spread:110,
+      origin:{y:0.6},
+      disableForReducedMotion:true
+    });
+  }
+  const message=document.getElementById("celebration");
+  message.hidden=false;
+  clearTimeout(celebrationTimer);
+  celebrationTimer=setTimeout(()=>{
+    message.hidden=true;
+  },5000);
+}
 
 async function connectPlayer(){
-  const code = document.getElementById("code").value.trim();
-  if(!code){alert("Entre ton code secret.");return;}
-  const {data,error}=await db.rpc("get_player_challenges",{p_code:code});
-  if(error){alert("Connexion impossible : "+error.message);return;}
-  if(!data || data.length===0){alert("Code incorrect ou aucun défi trouvé.");return;}
+  const code=document.getElementById("code").value.trim();
+  if(!code){
+    alert("Entre ton code secret.");
+    return;
+  }
+
+  const {data,error}=await db.rpc(
+    "get_player_challenges",
+    {p_code:code}
+  );
+
+  if(error){
+    alert("Connexion impossible : "+error.message);
+    return;
+  }
+
+  if(!data || data.length===0){
+    alert("Code incorrect ou aucun défi trouvé.");
+    return;
+  }
+
   playerCode=code;
   document.getElementById("login").hidden=true;
   document.getElementById("app").hidden=false;
-  document.getElementById("playerName").textContent="Tes défis";
+  document.getElementById("code").value="";
   showChallenges(data);
 }
 
 function showChallenges(rows){
   const area=document.getElementById("challenges");
   area.innerHTML="";
+
+  document.getElementById("playerName").textContent=
+    "Bienvenue "+rows[0].player_name+" ! 😈";
+
+  const remaining=rows.filter(
+    c=>c.challenge_status==="active"
+  ).length;
+
+  document.getElementById("welcome").textContent=
+    "Voici tes "+rows.length+" défi(s) secrets ! "+
+    remaining+" à faire.";
+
   rows.forEach(c=>{
     const card=document.createElement("div");
     card.className="card";
+
+    const done=c.challenge_status==="validated";
+
+    if(done) card.classList.add("done");
+
     const p=document.createElement("p");
-   p.textContent=c.challenge_text; ;
+    p.textContent=c.challenge_text;
     card.appendChild(p);
+
     const status=document.createElement("small");
-    status.textContent=c.challenge_status==="validated"?"✅ Terminé":"⏳ À faire";
+
+    status.textContent=done
+      ?"✅ Terminé"
+      :c.challenge_status==="pending"
+      ?"⏳ En attente"
+      :"⏳ À faire";
+
     card.appendChild(status);
-    if(c.challenge_status!=="validated"){
+
+    if(c.challenge_status==="active"){
       const btn=document.createElement("button");
       btn.textContent="J’ai réussi ce défi !";
-     btn.onclick=()=>completeChallenge(c.challenge_id); ;
+      btn.onclick=()=>completeChallenge(c.challenge_id,btn);
       card.appendChild(btn);
     }
+
     area.appendChild(card);
   });
 }
 
-async function completeChallenge(id){
-  const {error}=await db.rpc("complete_player_challenge", {
-  p_code: playerCode,
-  p_challenge_id: id
-});
-  if(error){alert("Erreur : "+error.message);return;}
-  alert("Défi validé !");
-  connectPlayer();
+async function completeChallenge(id,btn){
+  btn.disabled=true;
+  const code=playerCode;
+
+  const {data,error}=await db.rpc(
+    "complete_player_challenge",
+    {
+      p_code:code,
+      p_challenge_id:id
+    }
+  );
+
+  if(error || data!==true){
+    alert(error?"Erreur : "+error.message:"Défi non validé.");
+    btn.disabled=false;
+    return;
+  }
+
+  if(playerCode!==code) return;
+
+  btn.textContent="✅ Terminé";
+  celebrate();
+
+  const result=await db.rpc(
+    "get_player_challenges",
+    {p_code:code}
+  );
+
+  if(playerCode!==code) return;
+
+  if(!result.error && result.data?.length){
+    showChallenges(result.data);
+  }else{
+    notify("Défi enregistré. Reconnecte-toi pour actualiser.");
+  }
 }
 
 function logout(){
@@ -103,39 +234,169 @@ function logout(){
   document.getElementById("app").hidden=true;
   document.getElementById("login").hidden=false;
   document.getElementById("code").value="";
+  document.getElementById("challenges").innerHTML="";
+  document.getElementById("celebration").hidden=true;
 }
 
 async function adminLogin(){
   const email=document.getElementById("email").value;
   const password=document.getElementById("password").value;
-  const {error}=await db.auth.signInWithPassword({email,password});
-  if(error){alert("Connexion refusée : "+error.message);return;}
-  const {data,error:adminError}=await db.rpc("admin_get_players");
-  if(adminError){alert("Accès admin impossible : "+adminError.message);return;}
+
+  const {error}=await db.auth.signInWithPassword({
+    email,password
+  });
+
+  if(error){
+    alert("Connexion refusée : "+error.message);
+    return;
+  }
+
+  const result=await db.rpc("admin_get_players");
+  const check=await db.rpc("admin_get_progress");
+
+  if(result.error || check.error){
+    await db.auth.signOut();
+    alert("Accès administrateur impossible.");
+    return;
+  }
+
+  adminVersion++;
   document.getElementById("admin").hidden=false;
+  document.getElementById("adminLoginForm").hidden=true;
+  document.getElementById("password").value="";
+
   const select=document.getElementById("playerSelect");
   select.innerHTML="";
-  data.forEach(p=>{
+
+  result.data.forEach(p=>{
     const option=document.createElement("option");
     option.value=p.id;
     option.textContent=p.name;
     select.appendChild(option);
   });
+
+  previousProgress=null;
+  clearInterval(adminTimer);
+
+  await refreshProgress();
+
+  adminTimer=setInterval(refreshProgress,5000);
+}
+
+async function refreshProgress(){
+  if(refreshing || document.getElementById("admin").hidden){
+    return;
+  }
+
+  refreshing=true;
+  const version=adminVersion;
+
+  try{
+    const {data,error}=await db.rpc("admin_get_progress");
+
+    if(version!==adminVersion) return;
+
+    if(error){
+      document.getElementById("progressError").textContent=
+        "Actualisation impossible : "+error.message;
+      return;
+    }
+
+    document.getElementById("progressError").textContent="";
+
+    const area=document.getElementById("progress");
+    area.innerHTML="";
+
+    let total=0;
+    let completed=0;
+    let messages=[];
+    const current={};
+
+    data.forEach(p=>{
+      const t=Number(p.total);
+      const c=Number(p.completed);
+
+      total+=t;
+      completed+=c;
+      current[p.player_name]=c;
+
+      if(previousProgress &&
+         c>(previousProgress[p.player_name]??c)){
+        messages.push(p.player_name+" a réussi un défi !");
+      }
+
+      const card=document.createElement("div");
+      card.className="card";
+
+      const title=document.createElement("strong");
+      title.textContent=p.player_name+" — "+c+"/"+t;
+      card.appendChild(title);
+
+      const bar=document.createElement("div");
+      bar.className="bar";
+
+      const fill=document.createElement("div");
+      fill.className="fill";
+      fill.style.width=(t?100*c/t:0)+"%";
+
+      bar.appendChild(fill);
+      card.appendChild(bar);
+      area.appendChild(card);
+    });
+
+    document.getElementById("totalProgress").textContent=
+      "🏆 "+completed+"/"+total+" défis réussis";
+
+    previousProgress=current;
+
+    if(messages.length){
+      notify("🎉 "+messages.join(" • "));
+    }
+  }finally{
+    refreshing=false;
+  }
 }
 
 async function addChallenge(){
   const playerId=document.getElementById("playerSelect").value;
   const challenge=document.getElementById("newChallenge").value.trim();
-  if(!challenge){alert("Écris un défi.");return;}
-  const {error}=await db.rpc("admin_add_challenge",{p_player_id:playerId,p_challenge:challenge});
-  if(error){alert("Erreur : "+error.message);return;}
+
+  if(!challenge){
+    alert("Écris un défi.");
+    return;
+  }
+
+  const {error}=await db.rpc(
+    "admin_add_challenge",
+    {
+      p_player_id:playerId,
+      p_challenge:challenge
+    }
+  );
+
+  if(error){
+    alert("Erreur : "+error.message);
+    return;
+  }
+
   document.getElementById("newChallenge").value="";
-  document.getElementById("adminMessage").textContent="Défi ajouté !";
+  document.getElementById("adminMessage").textContent=
+    "✅ Défi ajouté !";
+
+  refreshProgress();
 }
 
 async function adminLogout(){
+  adminVersion++;
+  clearInterval(adminTimer);
+  previousProgress=null;
+
   await db.auth.signOut();
+
   document.getElementById("admin").hidden=true;
+  document.getElementById("adminLoginForm").hidden=false;
+  document.getElementById("notification").hidden=true;
+  document.getElementById("progress").innerHTML="";
 }
 </script>
 </body>
