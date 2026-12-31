@@ -1,0 +1,10 @@
+{
+  "name": "Défis du Nouvel An",
+  "short_name": "Défis",
+  "id": "/Defis-nouvel-an/",
+  "start_url": "/Defis-nouvel-an/",
+  "scope": "/Defis-nouvel-an/",
+  "display": "standalone",
+  "background_color": "#151515",
+  "theme_color": "#151515"
+}
