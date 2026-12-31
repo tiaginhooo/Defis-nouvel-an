@@ -2,6 +2,19 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>
+window.OneSignalDeferred = window.OneSignalDeferred || [];
+OneSignalDeferred.push(async function(OneSignal) {
+  await OneSignal.init({
+    appId: "8ac371d8-ae4a-4766-9b47-27bd19ce9172",
+    serviceWorkerPath: "/Defis-nouvel-an/OneSignalSDKWorker.js",
+    serviceWorkerParam: {
+      scope: "/Defis-nouvel-an/"
+    }
+  });
+});
+</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Défis du Nouvel An 😈</title>
